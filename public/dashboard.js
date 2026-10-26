@@ -1664,23 +1664,33 @@ window.updateUploadInfo = function() {
 window.doRefreshDashboards = function() {
   var btn = document.getElementById('refreshBtn');
   var statusEl = document.getElementById('uploadStatus');
+  var lastMs = null;
+  try { lastMs = parseInt(localStorage.getItem('lastRefreshMs'), 10) || null; } catch (e) {}
+  var hint = lastMs ? ' (last time: ~' + Math.round(lastMs / 1000) + 's)' : ' (may take 10-60s)';
+  var t0 = Date.now();
   btn.disabled = true;
   btn.textContent = 'Refreshing…';
-  statusEl.innerHTML = '<div style="padding:12px;background:#eef;border-radius:6px;">🔄 Refreshing dashboard materialized views… (may take 10-60s)</div>';
+  function tick() {
+    var s = Math.floor((Date.now() - t0) / 1000);
+    statusEl.innerHTML = '<div style="padding:12px;background:#eef;border-radius:6px;">🔄 Refreshing dashboard views… <strong>' + s + 's</strong> elapsed' + hint + '</div>';
+  }
+  tick();
+  var timer = setInterval(tick, 1000);
+  function done() { clearInterval(timer); btn.disabled = false; btn.textContent = '🔄 Refresh Dashboard Data'; }
   fetch('/api/refresh-dashboards', { method: 'POST' })
     .then(function(r) { return r.json().then(function(j){ return { ok: r.ok, data: j }; }); })
     .then(function(res) {
-      btn.disabled = false;
-      btn.textContent = '🔄 Refresh Dashboard Data';
+      done();
+      var total = Date.now() - t0;
       if (!res.ok || res.data.error) {
-        statusEl.innerHTML = '<div style="padding:12px;background:#fdd;border-radius:6px;">❌ ' + (res.data.error || 'Refresh failed') + '</div>';
+        statusEl.innerHTML = '<div style="padding:12px;background:#fdd;border-radius:6px;">❌ ' + (res.data.error || 'Refresh failed') + ' (after ' + (total / 1000).toFixed(1) + 's)</div>';
         return;
       }
-      statusEl.innerHTML = '<div style="padding:12px;background:#efffef;border-radius:6px;">✅ Dashboards refreshed in ' + res.data.ms + 'ms. Reload the page to see new data.</div>';
+      try { localStorage.setItem('lastRefreshMs', String(total)); } catch (e) {}
+      statusEl.innerHTML = '<div style="padding:12px;background:#efffef;border-radius:6px;">✅ Dashboards refreshed in ' + (total / 1000).toFixed(1) + 's. Reload the page to see new data.</div>';
     })
     .catch(function(e) {
-      btn.disabled = false;
-      btn.textContent = '🔄 Refresh Dashboard Data';
+      done();
       statusEl.innerHTML = '<div style="padding:12px;background:#fdd;border-radius:6px;">❌ ' + e.message + '</div>';
     });
 };
