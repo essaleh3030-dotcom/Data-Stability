@@ -1826,10 +1826,10 @@ var WOLVES_TABLES = {
   before: {
     title: 'Before — Reviewed Matches',
     file: 'spaceship_wolves_before.csv',
-    cols: [['match_id','match_id'],['part_id','part_id'],['total_duels','Total Duels'],['complete','Complete'],['review_date','Review Date']]
+    cols: [['match_id','match_id'],['part_id','part_id'],['total_duels','Total Duels'],['review_date','Review Date']]
   },
   current: {
-    title: 'Current — Reviewed Matches',
+    title: 'Current — All Matches',
     file: 'spaceship_wolves_current.csv',
     cols: [['match_id','match_id'],['part_id','part_id'],['total_duels','total_duels']]
   }

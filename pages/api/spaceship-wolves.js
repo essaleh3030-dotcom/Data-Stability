@@ -35,37 +35,11 @@ export default async function handler(req, res) {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const [reviewed, before, current] = await Promise.all([
-      fetchAll(supabase, 'reviewed_matches', '*'),
-      fetchAll(supabase, 'dashboard_before', 'match_id,part_id,total_duels'),
+    const [beforeRows, currentRows] = await Promise.all([
+      fetchAll(supabase, 'spaceship_wolves_before', 'match_id,part_id,total_duels,review_date'),
       fetchAll(supabase, 'dashboard_current', 'match_id,part_id,total_duels'),
     ]);
-
-    const key = (m, p) => `${m}_${p}`;
-    const beforeMap = {};
-    before.forEach((r) => { beforeMap[key(r.match_id, r.part_id)] = Number(r.total_duels) || 0; });
-    const currentMap = {};
-    current.forEach((r) => { currentMap[key(r.match_id, r.part_id)] = Number(r.total_duels) || 0; });
-
-    const beforeRows = [];
-    const currentRows = [];
-    reviewed.forEach((r) => {
-      const k = key(r.match_id, r.part_id);
-      const complete = r.complete ?? r.Complete ?? '';
-      const reviewDate = r.review_date ? String(r.review_date).slice(0, 10) : '';
-      beforeRows.push({
-        match_id: r.match_id,
-        part_id: r.part_id,
-        total_duels: k in beforeMap ? beforeMap[k] : null,
-        complete,
-        review_date: reviewDate,
-      });
-      currentRows.push({
-        match_id: r.match_id,
-        part_id: r.part_id,
-        total_duels: k in currentMap ? currentMap[k] : null,
-      });
-    });
+    beforeRows.forEach((r) => { r.review_date = r.review_date ? String(r.review_date).slice(0, 10) : ''; });
 
     const sortFn = (a, b) => (a.match_id - b.match_id) || (a.part_id - b.part_id);
     beforeRows.sort(sortFn);
