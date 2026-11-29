@@ -381,6 +381,7 @@ window.switchView = function(id) {
   if (id === 'cmpcomp') setTimeout(renderCmpCompPage, 50);
   if (id === 'collectors') setTimeout(renderCollectorsTab, 50);
   if (id === 'upload') setTimeout(renderUploadTab, 50);
+  if (id === 'wolves') setTimeout(renderWolvesTab, 50);
 };
 
 var viewState = {
@@ -1809,4 +1810,91 @@ function uploadBatches(tableName, rows, btn, statusEl) {
       });
   }
   next();
+}
+
+
+// ── Spaceship Wolves Tab ────────────────────────────────────────────────────
+var wolvesData = null;
+
+function wolvesEsc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"]/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+  });
+}
+
+var WOLVES_TABLES = {
+  before: {
+    title: 'Before — Reviewed Matches',
+    file: 'spaceship_wolves_before.csv',
+    cols: [['match_id','match_id'],['part_id','part_id'],['total_duels','Total Duels'],['complete','Complete'],['review_date','Review Date']]
+  },
+  current: {
+    title: 'Current — Reviewed Matches',
+    file: 'spaceship_wolves_current.csv',
+    cols: [['match_id','match_id'],['part_id','part_id'],['total_duels','total_duels']]
+  }
+};
+
+window.downloadWolvesCsv = function(which) {
+  if (!wolvesData) return;
+  var cfg = WOLVES_TABLES[which];
+  var q = function(v) {
+    var s = String(v == null ? '' : v);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  var lines = [cfg.cols.map(function(c) { return q(c[1]); }).join(',')];
+  wolvesData[which].forEach(function(r) {
+    lines.push(cfg.cols.map(function(c) { return q(r[c[0]]); }).join(','));
+  });
+  var blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = cfg.file;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
+};
+
+function wolvesTableHtml(which) {
+  var cfg = WOLVES_TABLES[which];
+  var rows = wolvesData[which];
+  var h = '<div class="chart-card" style="margin-bottom:20px;">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+    '<h3 style="margin:0;">' + cfg.title + ' (' + rows.length + ')</h3>' +
+    '<button class="mini-btn" onclick="downloadWolvesCsv(\'' + which + '\')">⬇ Download CSV</button></div>' +
+    '<div style="max-height:520px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">' +
+    '<thead><tr>';
+  cfg.cols.forEach(function(c) {
+    h += '<th style="position:sticky;top:0;background:#f8f9fa;text-align:left;padding:8px;border-bottom:1px solid #e0e0e0;">' + wolvesEsc(c[1]) + '</th>';
+  });
+  h += '</tr></thead><tbody>';
+  rows.forEach(function(r) {
+    h += '<tr>';
+    cfg.cols.forEach(function(c) {
+      h += '<td style="padding:6px 8px;border-bottom:1px solid #f1f3f4;">' + wolvesEsc(r[c[0]]) + '</td>';
+    });
+    h += '</tr>';
+  });
+  return h + '</tbody></table></div></div>';
+}
+
+function renderWolvesTab() {
+  var panel = document.getElementById('panel-wolves');
+  if (!panel) return;
+  if (wolvesData) {
+    panel.innerHTML = wolvesTableHtml('before') + wolvesTableHtml('current');
+    return;
+  }
+  panel.innerHTML = '<div style="padding:40px;text-align:center;color:#5f6368;">Loading…</div>';
+  fetch('/api/spaceship-wolves')
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (d.error) throw new Error(d.error);
+      wolvesData = d;
+      renderWolvesTab();
+    })
+    .catch(function(e) {
+      panel.innerHTML = '<div style="padding:20px;color:#d93025;">⚠ ' + wolvesEsc(e.message) + '</div>';
+    });
 }
